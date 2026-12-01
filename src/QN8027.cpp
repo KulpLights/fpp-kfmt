@@ -598,9 +598,10 @@ void QN8027::waitForRDSSend() {
 // Station Name (PS)
 // ---------------------------------------------------------------------------
 
+// sn is one 8-character screen, already in the RDS character set.
 void QN8027::sendStationName(const std::string &sn) {
     LogDebug(VB_PLUGIN, "Sending RDS Station ID: \"%s\"\n", sn.c_str());
-    for (auto &p : rdsBuilder_.buildPSPackets(sn)) {
+    for (auto &p : rdsBuilder_.buildPSPacketsFromRDS(sn)) {
         sendRDS(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]);
         waitForRDSSend();
     }

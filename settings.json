@@ -69,7 +69,7 @@
         "StationID": {
             "name": "StationID",
             "description": "Station ID",
-            "tip": "Station Identifier, sent as rotating 8-character RDS screens. Each preview box is one screen. Spaces are shown as \u00b7 so padding is visible; they still save as spaces. Placeholders like {Title} count as typed characters here and expand when a song plays. Station ID Display Time is how long each screen stays.",
+            "tip": "Station Identifier, sent as rotating 8-character RDS screens. The preview shows the screens radios step through while nothing is playing; spaces are shown as \u00b7 so padding is visible, and still save as spaces. {Title}, {Artist}, {Album}, {Genre}, {Track} and {Length} are replaced by the current song's details. Anything inside [ ] is left out when none of the details in it are known, | moves to the start of the next screen, and \\ sends the next character as it is. Station ID Display Time is how long each screen stays. The help for this page (F1) has the full list and examples.",
             "restart": 0,
             "reboot": 0,
             "type": "text",

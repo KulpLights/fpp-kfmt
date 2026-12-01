@@ -111,7 +111,7 @@ std::vector<RDSPacket> RDSPacketBuilder::psPackets(const std::string &stationNam
 //   [11]    B0 flag     = 0     (version A)
 //   [10]    TP          = 0
 //   [9:5]   PTY
-//   [4]     A/B flag    = 0     (toggle to tell receivers to clear the display)
+//   [4]     A/B flag    = rtAB_ (flips when the text changes, so receivers clear the display)
 //   [3:0]   Segment address (0–15)
 //
 // Block C (bytes 4-5): RT characters at positions i, i+1
@@ -123,15 +123,25 @@ std::vector<RDSPacket> RDSPacketBuilder::psPackets(const std::string &stationNam
 // 4 because each Group 2A packet carries exactly 4 characters.
 // ---------------------------------------------------------------------------
 
-std::vector<RDSPacket> RDSPacketBuilder::buildRTPackets(const std::string &radioText) const {
+std::vector<RDSPacket> RDSPacketBuilder::buildRTPackets(const std::string &radioText) {
     return rtPackets(utf8ToRDS(radioText));
 }
 
-std::vector<RDSPacket> RDSPacketBuilder::rtPackets(const std::string &radioText) const {
+std::vector<RDSPacket> RDSPacketBuilder::rtPackets(const std::string &radioText) {
     char buf[65];
     memset(buf, 0, sizeof(buf));
     strncpy(buf, radioText.c_str(), 64);
     int str_len = (int)strlen(buf);
+
+    // Only a change flips the flag: the same text is resent every cycle, and flipping on a
+    // repeat would make receivers clear and redraw it each time. A long RT+ sequence sends
+    // its slices in turn, and each one is a change.
+    std::string sent(buf, str_len);
+    if (sent != lastRT_) {
+        rtAB_ = !rtAB_;
+        lastRT_ = sent;
+    }
+    const uint8_t ab = rtAB_ ? 0x10 : 0x00;
 
     // Append 0x0D terminator when text is shorter than the 64-char maximum
     if (str_len < 64) {
@@ -147,7 +157,7 @@ std::vector<RDSPacket> RDSPacketBuilder::rtPackets(const std::string &radioText)
             (piCode_ >> 8) & 0xFF,
             piCode_ & 0xFF,
             0x20 | ptyHi(),
-            ptyLo() | (i / 4),
+            ptyLo() | ab | (i / 4),
             buf[i], buf[i + 1],
             buf[i + 2], buf[i + 3]));
     }

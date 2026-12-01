@@ -17,8 +17,15 @@ if (!isset($pluginSettings['PowerLevel']) || $pluginSettings['PowerLevel'] === '
     $kfmtUi = max(0, min(100, $kfmtUi));
     $pluginSettings['PowerLevel'] = (round(20 + $kfmtUi / 100 * 55) >= 30) ? '1' : '0';
 }
+// FPP opens help/plugin_setup.php for F1 and Help > Help for This Page. Say so, since few people
+// know the key; the guard covers a page loaded without FPP's own scripts.
+$kfmtHelpLink = "<a href=\"javascript:void(0)\" onclick=\"if (typeof DisplayHelp === 'function') DisplayHelp();\">";
+$kfmtRdsNote = "The Station ID can include the current song's details, such as {Title} and {Artist}. "
+             . $kfmtHelpLink . "See the help</a> for the full list and examples.";
+echo "<p class=\"text-body\">What each setting does is described in the " . $kfmtHelpLink
+   . "help for this page</a> (F1, or Help &rarr; Help for This Page).</p>\n";
 PrintSettingGroup("KFMTRadio", "", $kfmtFreqNote, 1, "fpp-kfmt");
-PrintSettingGroup("KFMTRDSSettings", "", "", 1, "fpp-kfmt");
+PrintSettingGroup("KFMTRDSSettings", "", $kfmtRdsNote, 1, "fpp-kfmt");
 ?>
 <style>
 #kfmtPsPreviewWrap { margin: 0.35rem 0 0 0; max-width: 100%; }
@@ -176,13 +183,35 @@ function kfmtFindStationIdInput() {
         || document.querySelector('#pluginSetting_StationID input')
         || document.querySelector('input[id*="StationID"]');
 }
+// What the station ID expands to while nothing is playing - the same rules as
+// expandRDSTemplate() in src/RDSTemplate.h, with every song detail empty: song
+// fields vanish, [ ] groups are left out, | pads to the next 8-character screen
+// and \ sends the next character as it is.
+function kfmtIdleStationId(t) {
+    var out = '', groupStart = -1;
+    var fields = ['{Title}', '{Artist}', '{Album}', '{Genre}', '{Track}', '{Length}'];
+    for (var i = 0; i < t.length; i++) {
+        var c = t[i];
+        if (c === '\\' && i + 1 < t.length) { out += t[++i]; continue; }
+        if (c === '[' && groupStart < 0) { groupStart = out.length; continue; }
+        if (c === ']' && groupStart >= 0) { out = out.substr(0, groupStart); groupStart = -1; continue; }
+        if (c === '|') { while (out.length % 8) out += ' '; continue; }
+        if (c === '{') {
+            var f = fields.find(function(n) { return t.substr(i, n.length) === n; });
+            if (f) { i += f.length - 1; continue; }
+        }
+        out += c;
+    }
+    if (groupStart >= 0) out = out.substr(0, groupStart);
+    return out;
+}
 function kfmtPsPreviewFrom(value) {
     var chunksEl = document.getElementById('kfmtPsChunks');
     var metaEl = document.getElementById('kfmtPsMeta');
     var wrap = document.getElementById('kfmtPsPreviewWrap');
     if (!chunksEl || !metaEl || !wrap) return;
     wrap.style.display = '';
-    var s = value || '';
+    var s = kfmtIdleStationId(value || '');
     var n = Math.max(1, Math.ceil(s.length / 8) || 1);
     if (s.length === 0) n = 1;
     chunksEl.textContent = '';
@@ -206,7 +235,7 @@ function kfmtPsPreviewFrom(value) {
     }
     var screens = n + (n === 1 ? ' screen' : ' screens');
     metaEl.textContent = s.length + ' character' + (s.length === 1 ? '' : 's') + ' → ' + screens
-        + ' (rotates with Station ID Display Time)';
+        + ' while nothing is playing (rotates with Station ID Display Time)';
 }
 function kfmtHookStationIdPreview() {
     var input = kfmtFindStationIdInput();

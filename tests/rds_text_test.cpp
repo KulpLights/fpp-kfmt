@@ -4,6 +4,7 @@
 //   make -C tests && ./tests/rds_text_test
 #include "../src/RDSCharset.h"
 #include "../src/RDSPacketBuilder.h"
+#include "../src/RDSTemplate.h"
 
 #include <cstdio>
 #include <map>
@@ -116,11 +117,46 @@ int main() {
     expect(ps(b.buildPSPackets("José Fe")) == "José Fe ", "PS name with an accent", ps(b.buildPSPackets("José Fe")));
     expect(ps(b.buildPSPackets("RADIO")) == "RADIO   ", "plain PS name", ps(b.buildPSPackets("RADIO")));
 
-    // The plugin splits long station text into 8-character PS fragments before conversion.
-    auto frags = utf8Fragments("Feliz Año Nuevo - José Pérez");
-    std::string shown;
-    for (auto &f : frags) shown += ps(b.buildPSPackets(f)) + "|";
-    expect(shown == "Feliz Añ|o Nuevo |- José P|érez    |", "PS fragments split by character", shown);
+    // The plugin expands the station ID in the RDS character set and cuts it into 8-byte
+    // screens, which are 8-character screens because every character is one byte.
+    {
+        RDSFields f;
+        f.title = utf8ToRDS("Feliz Año Nuevo");
+        std::string rds = expandRDSTemplate(utf8ToRDS("José|[{Title}]"), f, 8).text;
+        std::string shown;
+        for (size_t i = 0; i < rds.size(); i += 8) {
+            std::string screen = rds.substr(i, 8);
+            screen.resize(8, ' ');
+            shown += ps(b.buildPSPacketsFromRDS(screen)) + "|";
+        }
+        expect(shown == "José    |Feliz Añ|o Nuevo |", "station ID screens count characters, not bytes", shown);
+    }
+
+    // The A/B flag flips when the RadioText changes and only then - the plugin resends the
+    // same text every two seconds - and every segment of one text carries the same flag.
+    {
+        RDSPacketBuilder r;
+        r.setStationCode("KFMT");
+        auto flags = [](const std::vector<RDSPacket> &packets) {
+            std::string f;
+            for (auto &p : packets)
+                if ((p[2] >> 4) == 2 && !((p[2] >> 3) & 1)) f += (p[3] & 0x10) ? 'B' : 'A';
+            return f;
+        };
+        std::string f1 = flags(r.buildRTPackets("First song title"));
+        std::string f2 = flags(r.buildRTPackets("First song title"));
+        std::string f3 = flags(r.buildRTPackets("Second"));
+        std::string f4 = flags(r.buildRTPackets("Third"));
+        expect(!f1.empty() && f1.find_first_not_of(f1[0]) == std::string::npos,
+               "one flag across all segments of a text", f1);
+        expect(f2 == f1, "a resend keeps the flag", f1 + " then " + f2);
+        expect(!f3.empty() && f3[0] != f1[0], "a new text flips the flag", f1 + " then " + f3);
+        expect(!f4.empty() && !f3.empty() && f4[0] != f3[0] && f4[0] == f1[0], "and the next flips it back", f3 + " then " + f4);
+        // Item sequences are rebuilt every cycle too: same song, same flag.
+        std::string i1 = flags(r.buildItemRTPlusSequence("Choir", "Silent Night", ""));
+        std::string i2 = flags(r.buildItemRTPlusSequence("Choir", "Silent Night", ""));
+        expect(!i1.empty() && i1 == i2, "a resent song keeps its flag", i1 + " then " + i2);
+    }
 
     a = receive(b.buildStationRTPlusSequence("Station Name", "example.com"));
     expect(a.rt == "Station Name - example.com", "station RT+ text", a.rt);

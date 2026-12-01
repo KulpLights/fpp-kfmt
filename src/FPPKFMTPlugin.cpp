@@ -24,6 +24,7 @@
 #include "Player.h"
 #include "QN8027.h"
 #include "RDSCharset.h"
+#include "RDSTemplate.h"
 #include "Warnings.h"
 #include "fpphttp.h"
 
@@ -106,6 +107,7 @@ public:
     std::string title;
     std::string artist;
     std::string album;
+    std::string genre;
     int         track       = 0;
     int         mediaLength = 0;
 
@@ -770,6 +772,7 @@ public:
                     title = t;
                     artist = a;
                     album.clear();
+                    genre.clear();
                     LogInfo(VB_PLUGIN, "KFMT: After Hours \"%s\"%s%s\n", t.c_str(),
                             a.empty() ? "" : " by ", a.c_str());
                     formatAndSendText(effectiveStationId(), 0);
@@ -911,49 +914,34 @@ public:
         condition.notify_all();
     }
 
-    void formatAndSendText(const std::string &text, int location) {
-        std::string output;
-
-        for (int x = 0; x < (int)text.length(); x++) {
-            if (text[x] == '[') {
-                if (artist.empty() && title.empty()) {
-                    while (x < (int)text.length() && text[x] != ']') x++;
-                }
-            } else if (text[x] == ']') {
-                // ignore
-            } else if (text[x] == '{') {
-                // constexpr string_view, not static const std::string: a
-                // static local in an inline (in-class) function is emitted
-                // as an STB_GNU_UNIQUE symbol, and glibc permanently refuses
-                // to unload any library that first defines one - dlclose()
-                // then succeeds and unmaps nothing. These need no dynamic
-                // initialisation, so they produce no guard variable at all.
-                constexpr std::string_view ARTIST = "{Artist}";
-                constexpr std::string_view TITLE  = "{Title}";
-                constexpr std::string_view ALBUM  = "{Album}";
-                std::string subs = text.substr(x);
-                if (subs.rfind(ARTIST, 0) == 0) {
-                    x += ARTIST.length() - 1;
-                    output += artist;
-                } else if (subs.rfind(TITLE, 0) == 0) {
-                    x += TITLE.length() - 1;
-                    output += title;
-                } else if (subs.rfind(ALBUM, 0) == 0) {
-                    x += ALBUM.length() - 1;
-                    output += album;
-                } else {
-                    output += text[x];
-                }
-            } else {
-                output += text[x];
-            }
+    // The song details for the station ID template, in the RDS character set.
+    RDSFields rdsFields() const {
+        RDSFields f;
+        f.title = utf8ToRDS(title);
+        f.artist = utf8ToRDS(artist);
+        f.album = utf8ToRDS(album);
+        f.genre = utf8ToRDS(genre);
+        if (track > 0) {
+            f.track = std::to_string(track);
         }
+        f.length = RDSFields::formatLength(mediaLength);
+        return f;
+    }
+
+    // Expanded in the RDS character set (RDSTemplate.h), so the 8-character screens and the |
+    // padding count on-air characters; the screens go to the chip already converted.
+    void formatAndSendText(const std::string &text, int location) {
+        std::string output = expandRDSTemplate(utf8ToRDS(text), rdsFields(), 8).text;
 
         if (location == 0) {
             LogDebug(VB_PLUGIN, "Setting RDS Station text to \"%s\"\n", output.c_str());
-            // 8 characters per fragment, not 8 bytes: the text is still UTF-8 here and
-            // the packet builder converts each fragment to the RDS character set.
-            std::vector<std::string> fragments = utf8Fragments(output, 8);
+            // One byte per on-air character, so these are 8-character screens.
+            std::vector<std::string> fragments;
+            for (size_t i = 0; i < output.size(); i += 8) {
+                std::string screen = output.substr(i, 8);
+                screen.resize(8, ' ');
+                fragments.push_back(screen);
+            }
             if (fragments.empty()) {
                 fragments.emplace_back("        ");
             }
@@ -1004,6 +992,7 @@ public:
             artist.clear();
             title.clear();
             album.clear();
+            genre.clear();
             track       = 0;
             mediaLength = 0;
             formatAndSendText(effectiveStationId(), 0);
@@ -1024,16 +1013,35 @@ public:
         title       = mediaDetails.title;
         artist      = mediaDetails.artist;
         album       = mediaDetails.album;
+        genre       = mediaDetails.genre;
         track       = mediaDetails.track;
         mediaLength = mediaDetails.length;
 
-        std::string type = playlist["currentEntry"]["type"].asString();
+        const Json::Value &entry = playlist["currentEntry"];
+        std::string type = entry["type"].asString();
         if (type != "both" && type != "media") {
             title.clear();
             artist.clear();
             album.clear();
+            genre.clear();
             track       = 0;
             mediaLength = 0;
+        } else if (title.empty()) {
+            // No title tag: use the file name, without the extension, rather than falling
+            // back to the station name and URL as if nothing were playing.
+            std::string file = entry.get("mediaName", "").asString();
+            if (file.empty()) {
+                file = entry.get("mediaFilename", "").asString();   // remote mode
+            }
+            size_t slash = file.find_last_of('/');
+            if (slash != std::string::npos) {
+                file = file.substr(slash + 1);
+            }
+            size_t dot = file.find_last_of('.');
+            if (dot != std::string::npos && dot > 0) {
+                file.resize(dot);
+            }
+            title = file;
         }
 
         {

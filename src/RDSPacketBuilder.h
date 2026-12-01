@@ -53,9 +53,14 @@ public:
     // Group 0B: Programme Service name – 2 chars per packet
     // Block B carries the B0 flag, M/S, and DI; Block C repeats the PI code.
     std::vector<RDSPacket> buildPSPackets(const std::string &stationName) const;
+    // The same, from a screen already in the RDS character set (the station ID template is
+    // expanded in on-air characters, so its screens arrive converted).
+    std::vector<RDSPacket> buildPSPacketsFromRDS(const std::string &rdsStationName) const {
+        return psPackets(rdsStationName);
+    }
 
     // Group 2A: RadioText – 4 chars per packet
-    std::vector<RDSPacket> buildRTPackets(const std::string &radioText) const;
+    std::vector<RDSPacket> buildRTPackets(const std::string &radioText);
 
     // ODA (Group 3A) + Group 2A + Group 11A: station name / homepage RT+ sequence
     std::vector<RDSPacket> buildStationRTPlusSequence(const std::string &stationName,
@@ -74,13 +79,18 @@ private:
     uint8_t  ptyCode_      = 0;
     bool     stereo_       = true;
     bool     rtPlusToggle_ = false;
+    // RadioText A/B flag, flipped whenever the text differs from the last one built, so
+    // receivers clear the old text instead of overwriting it in place. The sequences are
+    // rebuilt every cycle, so this has to follow the content, not the call.
+    bool        rtAB_ = false;
+    std::string lastRT_;
 
     uint8_t ptyHi() const { return (ptyCode_ & 0x18) >> 3; }
     uint8_t ptyLo() const { return (ptyCode_ << 5) & 0xE0; }
 
     // Build from text already in the RDS character set.
     std::vector<RDSPacket> psPackets(const std::string &rdsStationName) const;
-    std::vector<RDSPacket> rtPackets(const std::string &rdsRadioText) const;
+    std::vector<RDSPacket> rtPackets(const std::string &rdsRadioText);
 
     RDSPacket makePacket(uint8_t b0, uint8_t b1, uint8_t b2, uint8_t b3,
                          uint8_t b4, uint8_t b5, uint8_t b6, uint8_t b7) const;

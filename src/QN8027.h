@@ -28,7 +28,7 @@ public:
     void printInfo();
 
 
-    void sendStationName(const std::string &sn);
+    void sendStationName(const std::string &sn);   // one 8-character screen, in the RDS character set
     void sendRadioText(const std::string &rt);
 
     void sendStationRadioTextPlus(const std::string &stationName,

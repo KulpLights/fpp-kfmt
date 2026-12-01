@@ -13,10 +13,12 @@ and RT+) alongside it.
 | `src/QN8027.cpp/.h` | Chip driver — registers, tuning, RDS sends |
 | `src/CP2112.cpp/.h` | USB HID bridge; presents a byte-register interface |
 | `src/RDSPacketBuilder.cpp/.h` | Builds RDS group payloads |
-| `src/RDSCharset.h` | UTF-8 → RDS character set (E.1), one byte per character. The builder converts every string it is given; text reaches it as UTF-8 and is converted exactly once. Shared verbatim with fpp-vastfmt |
-| `tests/` | Host test of the RDS text path (`make -C tests && ./tests/rds_text_test`), decoding with redsea's table |
+| `src/RDSCharset.h` | UTF-8 → RDS character set (E.1), one byte per character. Text is converted exactly once: the builder converts the RadioText strings it is given, and the plugin converts the station ID before expanding it, handing `sendStationName()` screens that are already RDS bytes (`buildPSPacketsFromRDS()`). Shared verbatim with fpp-vastfmt |
+| `src/RDSTemplate.h` | Station ID template expansion (`{Title}`, `[ ]`, `\|`, `\\`). Header-only and FPP-free; runs on RDS bytes, so the 8-character screens and `\|` padding count on-air characters. `plugin_setup.php`'s preview mirrors it for the idle case. Shared verbatim with fpp-vastfmt, along with `tests/rds_template_test.cpp` |
+| `tests/` | Host tests (`make -C tests && ./tests/rds_text_test && ./tests/rds_template_test`): the RDS text path, decoded with redsea's table, and the templates |
 | `settings.json` | Setting metadata: types, ranges, tooltips, Advanced gating |
 | `plugin_setup.php` | Settings page, status panel, station-ID preview |
+| `help/plugin_setup.php` | The page's help (F1 / Help → Help for This Page; FPP finds it by that path). Describes every setting and the station ID tokens - update it with `settings.json` |
 | `scripts/fpp_install.sh`, `fpp_uninstall.sh` | Lifecycle (build in place) |
 | `callbacks.sh` | **Must stay in the repo root** — see below |
 
@@ -99,6 +101,15 @@ contradict what the code used to assume.
 4. **Carrier drops after about a minute of silence** → `t1m_sel` is not set to
    never. Check the log line `GPLT: B9  PA auto-off: never`. If it says
    `timed`, the running code is not the fixed code.
+
+## RadioText A/B flag
+
+The builder flips the 2A A/B flag whenever the text it builds differs from the
+last one, and only then. The run loop resends the whole RT/RT+ sequence every
+2 s, so flipping per call would make radios clear and redraw the same text on
+every pass; never flipping (as before) let a shorter title leave the tail of
+the previous one on screen. A long station RT+ sequence sends its slices in
+turn, and each slice is a change.
 
 ## Conventions
 

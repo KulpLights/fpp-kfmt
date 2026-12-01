@@ -17,6 +17,9 @@ to the host board is required.
 ## Features
 
 - RDS station name, station ID, and station URL, updated as the playlist advances.
+- Station ID templates with the current song's details (`{Title}`, `{Artist}`, `{Album}`, `{Genre}`,
+  `{Track}`, `{Length}`); the settings page's help (**F1**) lists the tokens and the `[ ]`, `|` and `\`
+  syntax.
 - Configurable interval for how often the station ID is shown.
 - Transmit frequency and transmit power control.
 - Preemphasis selection and RDS program type (North America / Europe tables).

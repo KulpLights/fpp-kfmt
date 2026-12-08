@@ -17,6 +17,7 @@ static void expectInt(const std::string &what, int got, int want) {
 }
 static std::string rt(const std::string &t, const RDSFields &f) { return expandRDSTemplate(t, f, 0).text; }
 static std::string ps(const std::string &t, const RDSFields &f) { return expandRDSTemplate(t, f, 8).text; }
+static std::string line(const std::string &t, const RDSFields &f) { return stationTextAsLine(t, f); }
 
 int main() {
     RDSFields none;
@@ -82,6 +83,55 @@ int main() {
     expectInt("first title wins", e.titlePos, 0);
     e = expandRDSTemplate("Station", song, 0);
     expectInt("no artist placeholder", e.artistPos, -1);
+
+    // An empty RDS text falls back to the station text as one line.
+    expect("line: hand-spaced screens", line("Happy   Holidays", none), "Happy Holidays");
+    expect("line: words run across a break are not split", line("Happy   HolidaysFrom OurStreet", none), "Happy HolidaysFrom OurStreet");
+    expect("line: a double space is not a screen break", line("Lights  On Elm St", none), "Lights On Elm St");
+    expect("line: a double space is not a screen break, 2", line("Joy To  The World", none), "Joy To The World");
+    expect("line: a hyphen at a break, filling the screen", line("Merry   Christm-as", none), "Merry Christmas");
+    expect("line: a free-standing dash at a break stays", line("WXYZ  - Lights", none), "WXYZ - Lights");
+    expect("line: a hyphen inside a word stays", line("Merry   Jay-Z Show", none), "Merry Jay-Z Show");
+    expect("line: hand-spaced, blank-padded tail", line("Light   Show    88.1 FM", none), "Light Show 88.1 FM");
+    expect("line: the shipped default, a word split with a hyphen", line("Merry   Christ- mas", none), "Merry Christmas");
+    expect("line: plain text is not split", line("Merry Christmas Everyone", none), "Merry Christmas Everyone");
+    expect("line: plain text, runs of spaces and ends", line("WXYZ  FM  Rocks ", none), "WXYZ FM Rocks");
+    expect("line: one screen, trimmed", line("Lights  ", none), "Lights");
+    expect("line: blank", line("        ", none), "");
+    expect("line: empty", line("", none), "");
+    expect("line: | is a space, a long word stays whole", line("Merry|Christmas", none), "Merry Christmas");
+    expect("line: | at a screen boundary is still a space", line("Happy|Holidays|From Our|Street", none), "Happy Holidays From Our Street");
+    expect("line: | joins a word split with a hyphen", line("Merry|Christ-|mas", none), "Merry Christmas");
+    expect("line: | after a free-standing dash keeps it", line("WXYZ -|{Title}", song), "WXYZ - Silent Night");
+    expect("line: | at the ends and doubled", line("|WXYZ||FM|", none), "WXYZ FM");
+    expect("line: song details", line("Holiday|[{Title}]", song), "Holiday Silent Night");
+    expect("line: song details, idle", line("Holiday|[{Title}]", none), "Holiday");
+    expect("line: song details are not split into screens", line("WXYZ    {Title}", song), "WXYZ Silent Night");
+    expect("line: hand-hyphenated while a song plays", line("Merry   Christ- mas", song), "Merry Christmas");
+    expect("line: escapes", line("\\[Live\\]  a\\|b", none), "[Live] a|b");
+
+    // A long title is shortened before it goes into the line.
+    expect("title: trailing group dropped, the rest fits",
+           fitTitleToRoom("Day-O (The Banana Boat Song) (Beetlejuice/Soundtrack Version)", 46), "Day-O (The Banana Boat Song)");
+    expect("title: two trailing groups dropped",
+           fitTitleToRoom("Grim Grinning Ghosts (From \"The Haunted Mansion\") [Instrumental]", 40), "Grim Grinning Ghosts");
+    expect("title: only as many groups as needed", fitTitleToRoom("Song (Remix) [Edit] (Live)", 12), "Song (Remix)");
+    expect("title: nested group dropped whole", fitTitleToRoom("Silent Night (Live (Remix))", 20), "Silent Night");
+    expect("title: fits already, left alone", fitTitleToRoom("Silent Night (Live)", 19), "Silent Night (Live)");
+    expect("title: no group, cut at a word",
+           fitTitleToRoom("Halloween Party - Scary Background Sounds: Castle Thunder", 33), "Halloween Party - Scary");
+    expect("title: trailing dash trimmed after the cut", fitTitleToRoom("Rock & Roll - Live", 13), "Rock & Roll");
+    expect("title: an unclosed group is not a group", fitTitleToRoom("Unbalanced (paren title", 12), "Unbalanced");
+    expect("title: only a group, cut, not emptied", fitTitleToRoom("(Untitled)", 5), "(Unti");
+    expect("title: no space fits, cut at the limit", fitTitleToRoom("Supercalifragilisticexpialidocious", 10), "Supercalif");
+
+    // The template filled again with the shortened title keeps the RT+ positions right.
+    RDSFields longSong;
+    longSong.title = fitTitleToRoom("Day-O (The Banana Boat Song) (Beetlejuice/Soundtrack Version)", 46);
+    longSong.artist = "Harry Belafonte";
+    e = expandRDSTemplate("{Title}[ - {Artist}]", longSong, 0);
+    expect("title: the artist after it is kept", e.text, "Day-O (The Banana Boat Song) - Harry Belafonte");
+    expectInt("title: artist position after a shortened title", e.artistPos, 31);
 
     std::printf("%s\n", failures ? "FAILED" : "all passed");
     return failures ? 1 : 0;

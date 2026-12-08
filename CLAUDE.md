@@ -14,7 +14,7 @@ and RT+) alongside it.
 | `src/CP2112.cpp/.h` | USB HID bridge; presents a byte-register interface |
 | `src/RDSPacketBuilder.cpp/.h` | Builds RDS group payloads |
 | `src/RDSCharset.h` | UTF-8 → RDS character set (E.1), one byte per character. Text is converted exactly once: the builder converts the RadioText strings it is given, and the plugin converts the station ID before expanding it, handing `sendStationName()` screens that are already RDS bytes (`buildPSPacketsFromRDS()`). Shared verbatim with fpp-vastfmt |
-| `src/RDSTemplate.h` | Station ID template expansion (`{Title}`, `[ ]`, `\|`, `\\`). Header-only and FPP-free; runs on RDS bytes, so the 8-character screens and `\|` padding count on-air characters. `plugin_setup.php`'s preview mirrors it for the idle case. Shared verbatim with fpp-vastfmt, along with `tests/rds_template_test.cpp` |
+| `src/RDSTemplate.h` | Station ID template expansion (`{Title}`, `[ ]`, `\|`, `\\`). Header-only and FPP-free; runs on RDS bytes, so the 8-character screens and `\|` padding count on-air characters. `plugin_setup.php`'s preview mirrors it for the idle case. Also holds `stationTextAsLine()` and `fitTitleToRoom()`, which fpp-vastfmt's RadioText path uses and this plugin does not. Shared verbatim with fpp-vastfmt, along with `tests/rds_template_test.cpp` |
 | `tests/` | Host tests (`make -C tests && ./tests/rds_text_test && ./tests/rds_template_test`): the RDS text path, decoded with redsea's table, and the templates |
 | `settings.json` | Setting metadata: types, ranges, tooltips, Advanced gating |
 | `plugin_setup.php` | Settings page, status panel, station-ID preview |

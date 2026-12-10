@@ -134,8 +134,8 @@ function kfmtRefreshStatus() {
             kfmtSetText('kfmtCarrier', carrier, !s.transmitting);
             kfmtSetText('kfmtAnt', '0x' + s.antHex + (s.antRail ? ' (at rail)' : ''), s.antRail);
             var peak = String(s.audioPeak) + ' / 15 (max-hold)';
-            if (s.audioClip) peak += ' — clipping since last clear';
-            kfmtSetText('kfmtPeak', peak, s.audioClip);
+            if (s.audioClip) peak += ' — top of the scale (normal for loud music; adjust only if it sounds distorted)';
+            kfmtSetText('kfmtPeak', peak, false);
             kfmtSetText('kfmtLastRetune', s.lastRetune || 'none', s.lastRetune === 'out of range');
         })
         .fail(function (xhr) {

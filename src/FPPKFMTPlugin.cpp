@@ -634,6 +634,10 @@ public:
         root["muted"] = s.muted;
         root["channel"] = s.channel;
         root["antRail"] = (s.ant == 0x3F);
+        // The top of the chip's 0-15 peak scale, not clipping: normal loud music
+        // reaches 15 well below full modulation (measured on a K-FMT: 15 while the
+        // carrier peaked at ~65 kHz of the 75 kHz limit, with no distortion). Kept
+        // under its old name for API compatibility.
         root["audioClip"] = (s.audioPeak >= 15);
         return root;
     }

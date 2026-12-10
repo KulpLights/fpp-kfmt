@@ -151,8 +151,11 @@ The chip gives no readable measure of how good the match is, so judge it with a 
 <b>Retune Antenna</b> re-runs the chip's calibration; do that after moving the antenna or its
 enclosure, and not during a show.</li>
 <li><b>Audio peak</b> &mdash; the loudest input level since it was last cleared, 0 to 15. It holds
-its highest reading, so it shows that audio has reached the chip and whether it clipped, not the
-level right now. <b>Clear Audio Peak</b> resets it.</li>
+its highest reading, so it shows that audio has reached the chip, not the level right now.
+<b>Clear Audio Peak</b> resets it. Reaching 15 does <b>not</b> mean the audio clipped: loud music
+normally reaches it while the broadcast is still within the FM limit and undistorted. Lowering the
+gain just because it shows 15 makes the station quieter for nothing; judge distortion by
+listening on a radio.</li>
 </ul>
 
 <h3>Troubleshooting</h3>
@@ -165,5 +168,6 @@ plugin is loaded, so stop FPP before running any other tool against it, or both 
 <li><b>Radios show the wrong name or mix up stations</b>: give this transmitter a different
 <b>Station Code</b> from any other one nearby.</li>
 <li><b>Audio quiet or distorted</b>: adjust <b>TX Input Buffer Gain</b> first, then Audio Input
-Impedance; Transmit Power changes range, not loudness.</li>
+Impedance; Transmit Power changes range, not loudness. Go by what you hear on a radio, not by
+the Audio peak reading.</li>
 </ul>
